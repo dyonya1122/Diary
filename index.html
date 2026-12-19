@@ -96,6 +96,16 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--yel)}
 .pad:before{content:'';position:absolute;top:-8px;left:10px;right:10px;height:14px;background:radial-gradient(circle at 6px 7px,var(--navy) 0 3px,transparent 4px) 0 0/22px 14px repeat-x}
 .pad textarea{border:0;background:transparent;line-height:28px;min-height:196px;padding:0 6px;resize:vertical}
 @media(max-width:480px){body{padding:8px}.main{padding:10px}.c{font-size:17px;min-height:40px}.nav h2{font-size:21px}}
+.card{margin-top:12px;border:2px solid var(--navy);border-radius:10px;background:var(--paper);overflow:hidden;box-shadow:3px 3px 0 var(--navy)}
+.card h4{margin:0;padding:3px 10px;background:var(--sky);border-bottom:2px solid var(--navy);font-size:18px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h4 .btn{padding:0 10px;font-size:16px}
+.card .cb{padding:8px 10px;font-size:17px}
+.card .ln{margin:3px 0;overflow-wrap:anywhere}
+.card label{display:flex;gap:8px;align-items:center;margin:4px 0}
+.card input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
+.card label.done span{text-decoration:line-through;opacity:.5}
+.deco{display:flex;justify-content:center;gap:10px;margin:16px 0 2px}
+.deco svg{width:28px;height:24px;shape-rendering:crispEdges}
 </style>
 </head>
 <body>
@@ -111,6 +121,8 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--yel)}
     <div class="grid" id="grid"></div>
     <div class="legend"><span><u class="t"></u>할 일</span><span><u class="n"></u>메모</span><span><u class="d"></u>일기</span><span><u class="y"></u>가계부</span><span><u class="w"></u>근무</span></div>
     <div class="legend" style="opacity:.6;font-size:14px">날짜를 한 번 누르면 선택, 한 번 더 누르면 메뉴가 열려요</div>
+    <div id="cards"></div>
+    <div class="deco" id="deco"></div>
   </section>
 </div>
 <input id="imp" type="file" accept=".json" hidden>
@@ -148,6 +160,7 @@ function renderCal(){
   for(const k in S.money)if(k.startsWith(pre))S.money[k].forEach(e=>e.type=='in'?inc+=e.amt:out+=e.amt);
   for(const k in S.work)if(k.startsWith(pre))wm+=mins(S.work[k]);
   $('sum').innerHTML=`<div>수입<b class="in">${num(inc)}</b></div><div>지출<b class="out">${num(out)}</b></div><div>합계<b>${num(inc-out)}</b></div><div>근무<b>${(wm/60).toFixed(1)}h</b></div>`;
+  renderCards();
 }
 
 function pick(k){if(sel===k){tab=null;openDay()}else{sel=k;renderCal()}}
@@ -192,7 +205,7 @@ function renderDay(){
 const add=(c,o)=>{(S[c][sel]=S[c][sel]||[]).push(o);save();renderCal();renderDay()};
 function del(c,i){S[c][sel].splice(i,1);if(!S[c][sel].length)delete S[c][sel];save();renderCal();renderDay()}
 function addT(){const v=$('ti').value.trim();if(!v)return;add('todos',{t:v,d:false});$('ti').focus()}
-function togT(i){S.todos[sel][i].d=!S.todos[sel][i].d;save();renderDay()}
+function togT(i){S.todos[sel][i].d=!S.todos[sel][i].d;save();renderCal();renderDay()}
 function addN(){const v=$('ni').value.trim();if(!v)return;add('memo',{t:v});$('ni').focus()}
 function keep(f){const a=$('ma').value,m=$('mm').value;f();renderDay();$('ma').value=a;$('mm').value=m}
 function setM(t){keep(()=>mt=t)}
@@ -208,6 +221,25 @@ function delW(){delete S.work[sel];save();renderCal();setTab(null)}
 function dlg(msg,onYes){const o=document.createElement('div');o.className='ov';o.style.zIndex=10;o.innerHTML=`<div class="dlg" role="dialog"><div class="bar"><span class="t">알림</span></div><p>${esc(msg)}</p><div class="row">${onYes?'<button class="btn pri" id="dy">좋아요</button>':''}<button class="btn" id="dn">${onYes?'취소':'확인'}</button></div></div>`;document.body.appendChild(o);const c=()=>o.remove();o.querySelector('#dn').onclick=c;const y=o.querySelector('#dy');if(y)y.onclick=()=>{c();onYes()}}
 function exp(){$('menu').hidden=true;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='blue-diary-'+key(new Date())+'.json';a.click()}
 $('imp').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.todos||!d.money||!d.diary)throw 0;['memo','work'].forEach(k=>d[k]=d[k]||{});dlg('백업 파일로 바꿀까요? 지금 데이터는 사라져요',()=>{S=d;save();renderCal()})}catch(x){dlg('올바른 백업 파일이 아니에요')}};r.readAsText(f);e.target.value='';$('menu').hidden=true};
+function renderCards(){
+  const tk=key(new Date()),tl=S.todos[tk]||[];
+  let h=`<div class="card"><h4>오늘 할 일<span>${tl.filter(e=>e.d).length}/${tl.length}</span></h4><div class="cb">`+(tl.length?tl.map((e,i)=>`<label class="${e.d?'done':''}"><input type="checkbox" ${e.d?'checked':''} onchange="togToday(${i})"><span>${esc(e.t)}</span></label>`).join(''):'<div class="ln" style="opacity:.6">오늘 할 일이 없어요. 날짜를 눌러 추가해 보세요</div>')+'</div></div>';
+  if(sel){
+    const d=new Date(sel+'T00:00:00'),t=S.todos[sel]||[],m=S.memo[sel]||[],mo=S.money[sel]||[],w=S.work[sel],di=S.diary[sel];
+    let inc=0,out=0;mo.forEach(e=>e.type=='in'?inc+=e.amt:out+=e.amt);
+    const L=[];
+    if(t.length)L.push('☑ 할 일 '+t.filter(e=>e.d).length+'/'+t.length+' '+t.slice(0,2).map(e=>esc(e.t)).join(', '));
+    if(m.length)L.push('✎ '+esc(m[0].t)+(m.length>1?' 외 '+(m.length-1)+'개':''));
+    if(di&&(di.text||di.mood))L.push('♡ '+(di.mood||'')+' '+esc((di.text||'').slice(0,30)));
+    if(mo.length)L.push('₩ '+(inc?'+'+won(inc)+' ':'')+(out?'-'+won(out):''));
+    if(w)L.push('◷ 근무 '+hm(mins(w))+' ('+w.s+'~'+w.e+')');
+    h+=`<div class="card"><h4>${d.getMonth()+1}월 ${d.getDate()}일 (${W[d.getDay()]})<button class="btn" onclick="tab=null;openDay()">열기</button></h4><div class="cb">`+(L.length?L.map(x=>'<div class="ln">'+x+'</div>').join(''):'<div class="ln" style="opacity:.6">기록이 없어요. 한 번 더 누르면 메뉴가 열려요</div>')+'</div></div>';
+  }
+  $('cards').innerHTML=h;
+}
+function togToday(i){const k=key(new Date());S.todos[k][i].d=!S.todos[k][i].d;save();renderCal();if($('dov'))renderDay()}
+const PX=(g,c)=>'<svg viewBox="0 0 7 6" aria-hidden="true">'+g.map((r,y)=>[...r].map((v,x)=>v=='1'?`<rect x="${x}" y="${y}" width="1" height="1" fill="${c}"/>`:'').join('')).join('')+'</svg>';
+$('deco').innerHTML=['#1d3a8a','#4a7be0','#8fd3ff'].map(c=>PX(['0110110','1111111','1111111','0111110','0011100','0001000'],c)).join('');
 chat();renderCal();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
